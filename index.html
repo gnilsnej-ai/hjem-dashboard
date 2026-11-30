@@ -177,7 +177,14 @@
   const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
   const HOMEY = params.get('homey');
   const KEY = params.get('key');
-  const BASE = (params.get('base') || (HOMEY ? `https://${HOMEY}.connect.athom.com` : '')).replace(/\/$/, '');
+  //   valgfrit: &ip=192.168.1.80   (Homey Pro's lokale IP – prøves før cloud)
+  const IP = params.get('ip');
+  const BASES = params.get('base') ? [params.get('base')] : [
+    ...(IP ? [`https://${IP.trim().replace(/\./g, '-')}.homey.homeylocal.com`] : []),
+    ...(HOMEY ? [`https://${HOMEY.trim()}.connect.athom.com`] : []),
+  ];
+  const BASE = BASES.length ? BASES[0].replace(/\/$/, '') : '';
+  let workingBase = null;
   const PRICE_ADD = 0.09; // 9 øre lægges til elprisen i hver time
   const REFRESH =Math.max(10, Number(params.get('refresh')) || 30) * 1000;
 
@@ -299,14 +306,28 @@
     b.classList.toggle('show', !!msg);
   }
 
+  const AUTH = { Authorization: `Bearer ${(KEY || '').trim()}` };
+  const hostOf = b => b.replace(/^https:\/\//, '').replace(/\.homey\.homeylocal\.com.*/, ' (lokal)').replace(/\.connect\.athom\.com.*/, ' (cloud)');
+
+  async function fetchDevices() {
+    const tries = workingBase ? [workingBase, ...BASES.filter(b => b !== workingBase)] : BASES;
+    const errors = [];
+    for (const b of tries) {
+      try {
+        const res = await fetch(`${b}/api/manager/devices/device/`, { headers: AUTH, cache: 'no-store' });
+        if (!res.ok) throw new Error(`svarede ${res.status}${res.status === 401 || res.status === 403 ? ' – API-nøglen afvist' : ''}`);
+        workingBase = b;
+        return await res.json();
+      } catch (e) {
+        errors.push(`${hostOf(b)}: ${e.message}`);
+      }
+    }
+    throw new Error(errors.join(' · '));
+  }
+
   async function load() {
     try {
-      const res = await fetch(`${BASE}/api/manager/devices/device/`, {
-        headers: { Authorization: `Bearer ${KEY}` },
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error(`Homey svarede ${res.status}${res.status === 401 || res.status === 403 ? ' (tjek API-nøglen)' : ''}`);
-      const devices = await res.json();
+      const devices = await fetchDevices();
       const caps = {};
       for (const id of Object.values(ID)) {
         const d = devices[id];
@@ -315,17 +336,17 @@
       }
       render(caps);
       try {
-        const vr = await fetch(`${BASE}/api/manager/logic/variable/${VAR_TOMORROW}`, { headers: { Authorization: `Bearer ${KEY}` }, cache: 'no-store' });
+        const vr = await fetch(`${workingBase}/api/manager/logic/variable/${VAR_TOMORROW}`, { headers: AUTH, cache: 'no-store' });
         if (!vr.ok) throw new Error(vr.status);
         renderTomorrow((await vr.json()).value);
       } catch (e) {
         $('tmBars').innerHTML = `<span class="tm-empty">Kunne ikke hente "Elpris i morgen" (${e.message}) – giver API-nøglen adgang til variabler?</span>`;
       }
-      setStatus(`Opdateret ${new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}`);
+      setStatus(`Opdateret ${new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })} via ${workingBase.includes('homeylocal') ? 'lokalt net' : 'cloud'}`);
       showError('');
     } catch (e) {
       setStatus('Ingen forbindelse', 'err');
-      showError(`Kunne ikke hente data fra Homey: ${e.message}`);
+      showError(`Kunne ikke hente data fra Homey – ${e.message}`);
     }
   }
 
