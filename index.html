@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Hjem Dashboard</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --card: #171b22;
+    --line: #252b35;
+    --text: #e8ecf2;
+    --muted: #8b95a5;
+    --good: #3fbf7f;
+    --warn: #f08a3c;
+    --bad: #e5534b;
+    --blue: #4c9be8;
+    --violet: #9b7be8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+    cursor: none;
+  }
+  .wrap {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1.65fr 1fr;
+    gap: 1.6vh;
+    padding: 2.4vh 2.2vw;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .clock { font-size: 7vh; font-weight: 300; letter-spacing: -0.02em; line-height: 1; }
+  .date { font-size: 2.8vh; color: var(--muted); margin-left: 1.4vw; }
+  .status { font-size: 2.2vh; color: var(--muted); text-align: right; }
+  .status .dot { display: inline-block; width: 1.2vh; height: 1.2vh; border-radius: 50%; background: var(--good); margin-right: 0.6vw; vertical-align: middle; }
+  .status.err .dot { background: var(--bad); }
+  .status.demo .dot { background: var(--warn); }
+  .row { display: grid; gap: 1.6vw; min-height: 0; }
+  .row.top { grid-template-columns: 1fr 2.2fr; }
+  .row.bottom { grid-template-columns: 1fr 1fr 1fr; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 2.2vh;
+    padding: 2.2vh 1.6vw;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .label { font-size: 2.3vh; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 0.6vw; }
+  .label i { width: 1.4vh; height: 1.4vh; border-radius: 50%; display: inline-block; }
+  .big { font-size: 7.2vh; font-weight: 600; line-height: 1.05; margin-top: 1vh; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 3vh; font-weight: 400; color: var(--muted); margin-left: 0.3vw; }
+  .sub { font-size: 2.4vh; color: var(--muted); margin-top: 0.6vh; font-variant-numeric: tabular-nums; }
+  .sub b { color: var(--text); font-weight: 500; }
+  .spacer { flex: 1; }
+  .bar { height: 1.6vh; background: var(--line); border-radius: 1vh; overflow: hidden; margin-top: 1.4vh; position: relative; }
+  .bar > span { display: block; height: 100%; border-radius: 1vh; transition: width .6s ease; }
+  .bar .limit { position: absolute; top: -0.4vh; bottom: -0.4vh; width: 2px; background: var(--text); opacity: .55; }
+  .pill { display: inline-block; font-size: 2.1vh; padding: 0.4vh 0.9vw; border-radius: 99px; background: var(--line); color: var(--text); margin-top: 1.2vh; align-self: flex-start; }
+  .pill.on { background: rgba(63,191,127,.18); color: var(--good); }
+  .pill.warn { background: rgba(240,138,60,.18); color: var(--warn); }
+  .prices { display: flex; align-items: flex-end; gap: 0.7vw; flex: 1; margin-top: 1.2vh; min-height: 0; }
+  .prices .p { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .prices .col { width: 100%; border-radius: 0.8vh 0.8vh 0.3vh 0.3vh; min-height: 0.6vh; }
+  .prices .v { font-size: 2.3vh; color: var(--muted); margin-bottom: 0.4vh; font-variant-numeric: tabular-nums; }
+  .prices .h { font-size: 2.3vh; color: var(--muted); margin-top: 0.5vh; }
+  .prices .p.now .v, .prices .p.now .h { color: var(--text); font-weight: 600; }
+  .price-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .price-head .big { margin-top: 0.6vh; font-size: 9vh; }
+  .price-meta { text-align: right; font-size: 2.5vh; color: var(--muted); line-height: 1.5; }
+  .price-meta b { color: var(--text); font-weight: 500; }
+  .tomorrow { margin-top: 1.4vh; border-top: 1px solid var(--line); padding-top: 1vh; }
+  .tm-head { display: flex; justify-content: space-between; font-size: 2.1vh; color: var(--muted); }
+  .tm-head b { color: var(--text); font-weight: 500; }
+  .tm-bars { display: flex; align-items: flex-end; gap: 0.25vw; height: 6.5vh; margin-top: 0.8vh; }
+  .tm-bars .tb { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; }
+  .tm-bars .tb > span { display: block; border-radius: 0.4vh 0.4vh 0.1vh 0.1vh; min-height: 0.4vh; }
+  .tm-bars .tb em { position: absolute; bottom: -2.2vh; left: 0; font-style: normal; font-size: 1.6vh; color: var(--muted); }
+  .tm-empty { font-size: 2.1vh; color: var(--muted); align-self: center; }
+  .banner {
+    position: fixed; left: 50%; bottom: 2vh; transform: translateX(-50%);
+    background: #3a1d1b; color: #ffb4ae; border: 1px solid #6b2e2a;
+    padding: 1vh 1.6vw; border-radius: 1.2vh; font-size: 2vh; display: none; max-width: 90vw;
+  }
+  .banner.show { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><span class="clock" id="clock">--:--</span><span class="date" id="date"></span></div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Forbinder…</span></div>
+  </header>
+
+  <section class="row top">
+    <div class="card">
+      <div class="label"><i style="background:var(--good)"></i>Solvej</div>
+      <div class="big" id="batSoc">–<small>%</small></div>
+      <div class="bar"><span id="batBar" style="width:0;background:var(--good)"></span></div>
+      <span class="pill" id="batState">–</span>
+      <div class="spacer"></div>
+      <div class="sub">I dag ladet <b id="batIn">–</b> · afladet <b id="batOut">–</b> kWh</div>
+    </div>
+
+    <div class="card">
+      <div class="price-head">
+        <div>
+          <div class="label"><i style="background:var(--blue)"></i>Elpris nu</div>
+          <div class="big" id="priceNow">–<small>kr/kWh</small></div>
+        </div>
+        <div class="price-meta">
+          Snit i dag <b id="priceAvg">–</b><br>
+          Billigst kl. <b id="priceLowH">–</b> (<span id="priceLow">–</span>)<br>
+          Dyrest kl. <b id="priceHighH">–</b> (<span id="priceHigh">–</span>)
+        </div>
+      </div>
+      <div class="prices" id="prices"></div>
+      <div class="tomorrow">
+        <div class="tm-head">
+          <span>I morgen · kr/kWh</span>
+          <span id="tmSummary">Billigst kl. <b id="tmLowH">–</b> (<b id="tmLow">–</b>) · snit <b id="tmAvg">–</b> · sol <b id="solTomorrow">–</b> kWh</span>
+        </div>
+        <div class="tm-bars" id="tmBars"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row bottom">
+    <div class="card">
+      <div class="label"><i style="background:var(--bad)"></i>Tess</div>
+      <div class="big" id="tessSoc">–<small>%</small></div>
+      <div class="bar"><span id="tessBar" style="width:0;background:var(--bad)"></span><div class="limit" id="tessLimit" style="left:80%"></div></div>
+      <div class="sub">Rækkevidde <b id="tessRange">–</b> km · grænse <b id="tessLimitTxt">–</b>%</div>
+      <div class="spacer"></div>
+      <span class="pill" id="tessState">–</span>
+    </div>
+
+    <div class="card">
+      <div class="label"><i style="background:var(--violet)"></i>Else</div>
+      <div class="big" id="elseSoc">–<small>%</small></div>
+      <div class="bar"><span id="elseBar" style="width:0;background:var(--violet)"></span></div>
+      <div class="sub">Rækkevidde <b id="elseRange">–</b> km</div>
+      <div class="spacer"></div>
+      <span class="pill" id="elseState">–</span>
+    </div>
+
+    <div class="card">
+      <div class="label"><i style="background:var(--blue)"></i>Lader</div>
+      <div class="big" id="chargerPower">–<small>kW</small></div>
+      <div class="sub" id="chargerStatus">–</div>
+      <div class="spacer"></div>
+      <span class="pill" id="chargerPlug">–</span>
+      <div class="sub">Sidste opladning <b id="chargerLast">–</b> kWh</div>
+    </div>
+  </section>
+</div>
+<div class="banner" id="banner"></div>
+
+<script>
+(() => {
+  // Konfiguration læses fra adressen, helst efter # (sendes ikke til serveren):
+  //   index.html#homey=<HOMEY-ID>&key=<API-NØGLE>
+  //   valgfrit: &base=https://192-168-1-50.homey.homeylocal.com  (lokal adgang)
+  //   valgfrit: &refresh=30   (sekunder mellem opdateringer)
+  const params = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  const HOMEY = params.get('homey');
+  const KEY = params.get('key');
+  const BASE = (params.get('base') || (HOMEY ? `https://${HOMEY}.connect.athom.com` : '')).replace(/\/$/, '');
+  const PRICE_ADD = 0.09; // 9 øre lægges til elprisen i hver time
+  const REFRESH =Math.max(10, Number(params.get('refresh')) || 30) * 1000;
+
+  const ID = {
+    battery:  '2209cf2e-0070-4fcc-a77b-ec1c8b60be40',
+    forecast: '3a98890a-a018-4d9a-9238-75fec7a8f379',
+    price:  'c443b518-d893-4b20-ab98-cab61dd02e34',
+    tess:     '318a2399-4224-4e8e-9b5e-bea8efd307ed',
+    tessBat:  '4e5af01b-44cb-4a39-8f39-793429f37d0a',
+    else_:    '9cddd45b-524c-4c9c-903e-3f3c33abac66',
+    charger:  '970747ef-06fd-40a9-8807-9b24c657a940',
+  };
+
+  // Eksempeldata, så siden kan ses uden nøgle
+  const DEMO = {
+    [ID.battery]: { measure_power: -886, measure_battery: 74, 'meter_power.battery_charge_today': 8.6, 'meter_power.battery_discharge_today': 5 },
+    [ID.forecast]: { 'meter_power.tomorrow': 1.51 },
+    [ID.price]:  { meter_price_h0: 3.86, meter_price_h1: 3.46, meter_price_h2: 2.48, meter_price_h3: 2.26, meter_price_h4: 2.15, meter_price_h5: 1.92, meter_price_h6: 1.94, meter_price_h7: 1.85, meter_price_this_day_avg: 3, meter_price_this_day_lowest: 2.03, meter_price_this_day_highest: 4.5, meter_price_this_day_lowest_hour: 3, meter_price_this_day_highest_hour: 17 },
+    [ID.tess]:     { car_state: 'offline' },
+    [ID.tessBat]:  { measure_soc_level: 47.7, measure_soc_range_estimated: 184.19, measure_charge_limit_soc: 90, charging_state: 'Disconnected', measure_charge_power: 0, measure_charge_minutes_to_full_charge: 0 },
+    [ID.else_]:    { measure_battery: 33, fiat_vehicle_measurement_distance_to_empty: 53, battery_charging_state: 'idle', fiat_vehicle_state_plugged_in: false, fiat_vehicle_measurement_time_to_fully_charge_l2: 159 },
+    [ID.charger]:  { charger_status: 'Awaiting Authentication', measure_power: 0, evcharger_charging: false, evcharger_charging_state: 'plugged_in', 'meter_power.lastCharge': 0 },
+  };
+
+  const $ = id => document.getElementById(id);
+  const num = (v, d = 0) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const setBig = (id, v, unit, d = 0) => { $(id).innerHTML = `${num(v, d)}<small>${unit}</small>`; };
+  const setBar = (id, pct) => { $(id).style.width = `${Math.max(0, Math.min(100, Number(pct) || 0))}%`; };
+  const setPill = (id, text, cls = '') => { const el = $(id); el.textContent = text; el.className = `pill ${cls}`; };
+
+  // Ur
+  const tick = () => {
+    const now = new Date();
+    $('clock').textContent = now.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+    $('date').textContent = now.toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'long' });
+  };
+  tick(); setInterval(tick, 5000);
+
+  const tessStates = { Disconnected: 'Ikke tilsluttet', Charging: 'Lader', Complete: 'Fuldt opladet', Stopped: 'Tilsluttet, lader ikke', Starting: 'Starter opladning', NoPower: 'Ingen strøm' };
+  const chargerStates = { 'Awaiting Authentication': 'Venter på godkendelse', 'Awaiting Start': 'Klar til start', Charging: 'Lader', Completed: 'Færdig', Disconnected: 'Ingen bil', Error: 'Fejl', 'Ready To Charge': 'Klar til opladning', Paused: 'På pause' };
+
+  function render(c) {
+    const g = (dev, cap) => (c[dev] || {})[cap];
+
+    // Husbatteri
+    const soc = g(ID.battery, 'measure_battery') ?? g(ID.battery, 'battery_soc');
+    setBig('batSoc', soc, '%'); setBar('batBar', soc);
+    const bp = Number(g(ID.battery, 'measure_power')) || 0;
+    if (bp < -20) setPill('batState', `Aflader ${num(-bp)} W`, 'warn');
+    else if (bp > 20) setPill('batState', `Oplader ${num(bp)} W`, 'on');
+    else setPill('batState', 'Hviler');
+    $('batIn').textContent = num(g(ID.battery, 'meter_power.battery_charge_today'), 1);
+    $('batOut').textContent = num(g(ID.battery, 'meter_power.battery_discharge_today'), 1);
+
+    // Elpris (+ PRICE_ADD kr/kWh på alle priser)
+    const p = cap => { const v = g(ID.price, cap); return (v === null || v === undefined || isNaN(v)) ? NaN : Number(v) + PRICE_ADD; };
+    const avg = p('meter_price_this_day_avg');
+    setBig('priceNow', p('meter_price_h0'), 'kr/kWh', 2);
+    $('priceAvg').textContent = num(avg, 2);
+    $('priceLowH').textContent = String(g(ID.price, 'meter_price_this_day_lowest_hour') ?? '–').padStart(2, '0');
+    $('priceHighH').textContent = String(g(ID.price, 'meter_price_this_day_highest_hour') ?? '–').padStart(2, '0');
+    $('priceLow').textContent = num(p('meter_price_this_day_lowest'), 2);
+    $('priceHigh').textContent = num(p('meter_price_this_day_highest'), 2);
+    const hours = [...Array(8).keys()].map(i => p(`meter_price_h${i}`));
+    const max = Math.max(...hours.filter(v => !isNaN(v)), 0.01);
+    const h0 = new Date().getHours();
+    $('prices').innerHTML = hours.map((v, i) => {
+      const color = isNaN(v) ? 'var(--line)' : (!isNaN(avg) && v > avg * 1.1 ? 'var(--bad)' : (!isNaN(avg) && v < avg * 0.9 ? 'var(--good)' : 'var(--warn)'));
+      const h = isNaN(v) ? 0 : Math.round(v / max * 100);
+      return `<div class="p${i === 0 ? ' now' : ''}"><div class="v">${num(v, 2)}</div><div class="col" style="height:${h}%;background:${color}"></div><div class="h">${i === 0 ? 'nu' : String((h0 + i) % 24).padStart(2, '0')}</div></div>`;
+    }).join('');
+
+    // Solprognose i morgen (vises i elpris-feltet)
+    $('solTomorrow').textContent = num(g(ID.forecast, 'meter_power.tomorrow'), 1);
+
+    // Tess
+    const tsoc = g(ID.tessBat, 'measure_soc_level') ?? g(ID.tess, 'measure_battery');
+    setBig('tessSoc', tsoc, '%'); setBar('tessBar', tsoc);
+    const lim = g(ID.tessBat, 'measure_charge_limit_soc');
+    $('tessLimit').style.left = `${Number(lim) || 0}%`;
+    $('tessLimitTxt').textContent = num(lim);
+    $('tessRange').textContent = num(g(ID.tessBat, 'measure_soc_range_estimated'));
+    const ts = g(ID.tessBat, 'charging_state');
+    if (ts === 'Charging') {
+      const mins = Number(g(ID.tessBat, 'measure_charge_minutes_to_full_charge')) || 0;
+      setPill('tessState', `Lader ${num(g(ID.tessBat, 'measure_charge_power'), 1)} kW · ${Math.floor(mins / 60)}t ${mins % 60}m`, 'on');
+    } else setPill('tessState', tessStates[ts] || ts || '–');
+
+    // Else
+    const esoc = g(ID.else_, 'measure_battery');
+    setBig('elseSoc', esoc, '%'); setBar('elseBar', esoc);
+    $('elseRange').textContent = num(g(ID.else_, 'fiat_vehicle_measurement_distance_to_empty'));
+    const ecs = String(g(ID.else_, 'battery_charging_state') || '').toLowerCase();
+    if (ecs === 'charging') {
+      const mins = Number(g(ID.else_, 'fiat_vehicle_measurement_time_to_fully_charge_l2')) || 0;
+      setPill('elseState', `Lader · ${Math.floor(mins / 60)}t ${mins % 60}m til fuld`, 'on');
+    } else if (g(ID.else_, 'fiat_vehicle_state_plugged_in')) setPill('elseState', 'Tilsluttet, lader ikke');
+    else setPill('elseState', 'Ikke tilsluttet');
+
+    // Lader
+    setBig('chargerPower', (Number(g(ID.charger, 'measure_power')) || 0) / 1000, 'kW', 1);
+    const cs = g(ID.charger, 'charger_status');
+    $('chargerStatus').textContent = chargerStates[cs] || cs || '–';
+    const plug = g(ID.charger, 'evcharger_charging_state');
+    if (g(ID.charger, 'evcharger_charging')) setPill('chargerPlug', 'Lader', 'on');
+    else if (plug === 'plugged_in') setPill('chargerPlug', 'Bil tilsluttet');
+    else setPill('chargerPlug', 'Ingen bil tilsluttet');
+    $('chargerLast').textContent = num(g(ID.charger, 'meter_power.lastCharge'), 1);
+  }
+
+  function setStatus(text, cls) {
+    $('status').className = `status ${cls || ''}`;
+    $('statusText').textContent = text;
+  }
+
+  function showError(msg) {
+    const b = $('banner');
+    b.textContent = msg;
+    b.classList.toggle('show', !!msg);
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`${BASE}/api/manager/devices/device/`, {
+        headers: { Authorization: `Bearer ${KEY}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`Homey svarede ${res.status}${res.status === 401 || res.status === 403 ? ' (tjek API-nøglen)' : ''}`);
+      const devices = await res.json();
+      const caps = {};
+      for (const id of Object.values(ID)) {
+        const d = devices[id];
+        if (!d || !d.capabilitiesObj) continue;
+        caps[id] = Object.fromEntries(Object.entries(d.capabilitiesObj).map(([k, v]) => [k, v.value]));
+      }
+      render(caps);
+      try {
+        const vr = await fetch(`${BASE}/api/manager/logic/variable/${VAR_TOMORROW}`, { headers: { Authorization: `Bearer ${KEY}` }, cache: 'no-store' });
+        if (!vr.ok) throw new Error(vr.status);
+        renderTomorrow((await vr.json()).value);
+      } catch (e) {
+        $('tmBars').innerHTML = `<span class="tm-empty">Kunne ikke hente "Elpris i morgen" (${e.message}) – giver API-nøglen adgang til variabler?</span>`;
+      }
+      setStatus(`Opdateret ${new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}`);
+      showError('');
+    } catch (e) {
+      setStatus('Ingen forbindelse', 'err');
+      showError(`Kunne ikke hente data fra Homey: ${e.message}`);
+    }
+  }
+
+  // Morgendagens priser fra Logic-variablen "Elpris i morgen" i Homey (sat af flowet af samme navn).
+  // JSON: { imorgen: { dato, timer: [spot kr/kWh ekskl. moms x24] }, tillaeg: { "0": kr, ... "23": kr } }
+  // Rigtig pris = spot x 1,25 (moms) + tillæg + PRICE_ADD.
+  const VAR_TOMORROW = '340a1f1d-2313-4b28-8ebf-b57a39aa2845';
+  const DEMO_TOMORROW = '{"imorgen":{"dato":"2026-12-01","timer":[1.261,1.276,1.205,1.122,0.984,0.955,1.079,1.404,1.407,1.456,1.469,1.481,1.431,1.455,1.467,1.486,1.499,1.546,1.47,1.411,1.335,1.207,1.068,1.038]},"tillaeg":{"0":0.344,"1":0.345,"2":0.344,"3":0.344,"4":0.344,"5":0.337,"6":0.609,"7":0.606,"8":0.61,"9":0.61,"10":0.608,"11":0.611,"12":0.606,"13":0.605,"14":0.612,"15":0.609,"16":0.61,"17":1.406,"18":1.401,"19":1.406,"20":1.409,"21":0.613,"22":0.605,"23":0.605}}';
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function renderTomorrow(raw, demo) {
+    try {
+      const data = JSON.parse(raw || '{}');
+      const t = new Date(); t.setDate(t.getDate() + 1);
+      const spot = (data.imorgen && (demo || data.imorgen.dato === ymd(t))) ? data.imorgen.timer || [] : [];
+      const add = data.tillaeg || {};
+      const hours = [...Array(24).keys()].map(i => {
+        const s = Number(spot[i]), a = Number(add[i] ?? add[String(i)]);
+        return (isNaN(s) || isNaN(a) || spot[i] == null) ? NaN : s * 1.25 + a + PRICE_ADD;
+      });
+      const valid = hours.filter(v => !isNaN(v));
+      if (valid.length < 20) {
+        $('tmBars').innerHTML = '<span class="tm-empty">Morgendagens priser kommer ca. kl. 13</span>';
+        $('tmLowH').textContent = '–'; $('tmLow').textContent = '–'; $('tmAvg').textContent = '–';
+        return;
+      }
+      const avg = valid.reduce((a, b) => a + b, 0) / valid.length;
+      const lo = Math.min(...valid), hi = Math.max(...valid);
+      const floor = 0;
+      $('tmLowH').textContent = String(hours.indexOf(lo)).padStart(2, '0');
+      $('tmLow').textContent = num(lo, 2);
+      $('tmAvg').textContent = num(avg, 2);
+      $('tmBars').innerHTML = hours.map((v, i) => {
+        const color = isNaN(v) ? 'var(--line)' : (v > avg * 1.1 ? 'var(--bad)' : (v < avg * 0.9 ? 'var(--good)' : 'var(--warn)'));
+        const h = isNaN(v) ? 0 : Math.round((v - floor) / ((hi - floor) || 1) * 100);
+        const lbl = i % 6 === 0 ? `<em>${String(i).padStart(2, '0')}</em>` : '';
+        return `<div class="tb" title="kl. ${i}: ${num(v, 2)} kr"><span style="height:${h}%;background:${color}"></span>${lbl}</div>`;
+      }).join('');
+    } catch (e) {
+      $('tmBars').innerHTML = '<span class="tm-empty">Kunne ikke læse morgendagens priser</span>';
+    }
+  }
+
+  if (!KEY || !BASE) {
+    render(DEMO);
+    renderTomorrow(DEMO_TOMORROW, true);
+    setStatus('Demo – mangler Homey-ID og API-nøgle', 'demo');
+  } else {
+    load();
+    setInterval(load, REFRESH);
+  }
+  // Genindlæs siden hver 6. time for at undgå at den hænger
+  setTimeout(() => location.reload(), 6 * 3600 * 1000);
+})();
+</script>
+</body>
+</html>
